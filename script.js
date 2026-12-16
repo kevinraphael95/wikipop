@@ -46,6 +46,10 @@ const Store = {
 
 /* ── API : Wikimédia (pageviews, images, fallback Commons) ───── */
 const Api = {
+  /* Récupère le classement des pages les plus vues pour chacun des 7 derniers
+     jours, puis ADDITIONNE les vues de chaque page sur ces jours.
+     Résultat : un tableau [{ article, views }] où `views` = total sur la semaine
+     (avant, on gardait seulement le chiffre d'un seul jour). */
   async fetchPool() {
     const requests = Array.from({ length: CONFIG.DAYS }, (_, i) => {
       const d = new Date(Date.now() - 86_400_000 * (i + 1));
@@ -53,14 +57,17 @@ const Api = {
       return fetch(url).then(r => (r.ok ? r.json() : null)).catch(() => null);
     });
 
-    const seen = new Set(), all = [];
+    const totals = new Map(); // titre -> { article, views } (vues cumulées)
     for (const data of await Promise.all(requests)) {
       for (const a of data?.items?.[0]?.articles ?? []) {
         const valid = !CONFIG.BLACKLIST.test(a.article) && a.views > 0 && !a.article.includes(".");
-        if (valid && !seen.has(a.article)) { seen.add(a.article); all.push(a); }
+        if (!valid) continue;
+        const entry = totals.get(a.article);
+        if (entry) entry.views += a.views;                                   // déjà vue un autre jour : on ajoute
+        else totals.set(a.article, { article: a.article, views: a.views });  // première apparition
       }
     }
-    return all.sort(() => Math.random() - 0.5).slice(0, CONFIG.POOL_SIZE);
+    return [...totals.values()].sort(() => Math.random() - 0.5).slice(0, CONFIG.POOL_SIZE);
   },
 
   async fetchWikiImages(titles) {
