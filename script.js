@@ -4,7 +4,7 @@
    ============================================================ */
 "use strict";
 
-/* ── CONFIG ─────────────────────────────────────────────────── */
+/* == CONFIG =================================================== */
 const CONFIG = {
   WIKI_VIEWS : "https://wikimedia.org/api/rest_v1/metrics/pageviews/top/fr.wikipedia/all-access",
   WIKI_API   : "https://fr.wikipedia.org/w/api.php",
@@ -22,7 +22,7 @@ const $   = (id) => document.getElementById(id);
 const fmt = (n)  => Math.round(n).toLocaleString("fr-FR");
 const pad = (n)  => String(n).padStart(2, "0");
 
-/* ── STORE : une seule clé (thème + stats + question en cours) ── */
+/* == STORE : une seule clé (thème + stats + question en cours) == */
 const Store = {
   read() {
     try {
@@ -44,12 +44,8 @@ const Store = {
   },
 };
 
-/* ── API : Wikimédia (pageviews, images, fallback Commons) ───── */
+/* == API : Wikimédia (pageviews, images, fallback Commons) ===== */
 const Api = {
-  /* Récupère le classement des pages les plus vues pour chacun des 7 derniers
-     jours, puis ADDITIONNE les vues de chaque page sur ces jours.
-     Résultat : un tableau [{ article, views }] où `views` = total sur la semaine
-     (avant, on gardait seulement le chiffre d'un seul jour). */
   async fetchPool() {
     const requests = Array.from({ length: CONFIG.DAYS }, (_, i) => {
       const d = new Date(Date.now() - 86_400_000 * (i + 1));
@@ -57,14 +53,14 @@ const Api = {
       return fetch(url).then(r => (r.ok ? r.json() : null)).catch(() => null);
     });
 
-    const totals = new Map(); // titre -> { article, views } (vues cumulées)
+    const totals = new Map();
     for (const data of await Promise.all(requests)) {
       for (const a of data?.items?.[0]?.articles ?? []) {
         const valid = !CONFIG.BLACKLIST.test(a.article) && a.views > 0 && !a.article.includes(".");
         if (!valid) continue;
         const entry = totals.get(a.article);
-        if (entry) entry.views += a.views;                                   // déjà vue un autre jour : on ajoute
-        else totals.set(a.article, { article: a.article, views: a.views });  // première apparition
+        if (entry) entry.views += a.views;
+        else totals.set(a.article, { article: a.article, views: a.views });
       }
     }
     return [...totals.values()].sort(() => Math.random() - 0.5).slice(0, CONFIG.POOL_SIZE);
@@ -116,7 +112,7 @@ const Api = {
   },
 };
 
-/* ── VIEW : tout ce qui touche au DOM ────────────────────────── */
+/* == VIEW : tout ce qui touche au DOM ========================== */
 const View = {
   keys: ["A", "B"],
 
@@ -176,6 +172,7 @@ const View = {
     const media = $(`media-${k}`);
     media.dataset.state = "loading";
     media.style.background = "";
+    media.style.removeProperty("--bg-img");      // ← fond flou retiré au chargement
     $(`img-${k}`).removeAttribute("src");
     $(`bar-${k}`).style.width = "0";
     const link = $(`link-${k}`);
@@ -190,6 +187,8 @@ const View = {
     t.classList.remove("is-skeleton");
 
     const media = $(`media-${k}`);
+    media.style.removeProperty("--bg-img");      // ← reset à chaque carte
+
     const showEmpty = () => {
       media.dataset.state = "empty";
       media.dataset.initial = title.charAt(0).toUpperCase();
@@ -199,6 +198,7 @@ const View = {
     if (img) {
       const el = $(`img-${k}`), probe = new Image();
       media.dataset.state = "loading";
+      media.style.setProperty("--bg-img", `url("${img}")`);   // ← fond flou
       probe.onload  = () => { el.src = img; el.alt = ""; media.dataset.state = "ready"; };
       probe.onerror = showEmpty;
       probe.src = img;
@@ -255,10 +255,10 @@ const View = {
   },
 };
 
-/* ── GAME ───────────────────────────────────────────────────── */
+/* == GAME ===================================================== */
 const Game = {
   stats : { streak: 0, best: 0, rounds: 0, correct: 0 },
-  duel  : null,      // { A:{title,views,img}, B:{…}, winner:"A"|"B", chosen, answered }
+  duel  : null,
   pool  : [],
   loading: false,
 
@@ -282,7 +282,6 @@ const Game = {
     saved?.current ? this.restore(saved.current) : this.loadQuestion();
   },
 
-  /* Format de sauvegarde inchangé (compatible avec l'ancienne version) */
   save() {
     const d = this.duel;
     Store.write({
@@ -320,7 +319,6 @@ const Game = {
       if (this.pool.length < CONFIG.POOL_MIN) this.pool = await Api.fetchPool();
       if (this.pool.length < 2) throw new Error("Pool vide");
 
-      /* Deux articles distincts tirés au hasard, retirés du pool */
       const [a, b] = this.takeTwo();
       const titleA = a.article.replaceAll("_", " "), titleB = b.article.replaceAll("_", " ");
       const map = await Api.fetchWikiImages([titleA, titleB]);
@@ -397,7 +395,7 @@ const Game = {
   },
 };
 
-/* ── THEME ──────────────────────────────────────────────────── */
+/* == THEME ==================================================== */
 const Theme = {
   ICONS: {
     sun : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>`,
@@ -423,6 +421,6 @@ const Theme = {
   },
 };
 
-/* ── DÉMARRAGE ──────────────────────────────────────────────── */
+/* == DÉMARRAGE ================================================ */
 Theme.init();
 Game.init();
