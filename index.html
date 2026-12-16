@@ -15,7 +15,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
-  <!-- Applique le thème avant le premier rendu (évite le flash blanc) -->
   <script>
     try {
       const t = JSON.parse(localStorage.getItem('wikipop-state'))?.theme
@@ -26,7 +25,6 @@
 </head>
 <body>
 <div class="app">
-
   <header class="top">
     <div class="brand"><span class="brand__mark" aria-hidden="true">W</span>WikiPop</div>
     <div class="top__right">
@@ -38,13 +36,10 @@
       <button class="icon-btn" id="theme" type="button" aria-label="Changer de thème"></button>
     </div>
   </header>
-
   <section class="ask">
     <h1>Quelle page a été la <em>plus consultée</em> ces 7 derniers jours ?</h1>
   </section>
-
   <main class="duel" id="duel" aria-busy="true"></main>
-
   <div class="actions">
     <div class="feedback" id="feedback" role="status" aria-live="polite">
       <span class="feedback__ic" id="fb-ic" aria-hidden="true">…</span>
@@ -52,12 +47,10 @@
     </div>
     <button class="btn" id="next" type="button" disabled>Suivant <kbd aria-hidden="true">Entrée</kbd></button>
   </div>
-
   <footer class="foot">
     Données : <a href="https://fr.wikipedia.org" target="_blank" rel="noopener noreferrer">Wikipédia fr</a>
     · <a href="https://wikimedia.org/api/rest_v1/" target="_blank" rel="noopener noreferrer">API Wikimédia</a>
   </footer>
-
 </div>
 <script src="script.js"></script>
 </body>
