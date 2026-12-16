@@ -80,13 +80,47 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .card__pick { text-align: left; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .card__pick:disabled { cursor: default; }
 
-/* Image : 3 états (loading / ready / empty). Elle prend toute la place restante. */
-.card__media { position: relative; flex: 1; min-height: 7.5rem; width: 100%; background: var(--surface-2); overflow: hidden; display: grid; place-items: center; }
-.card__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; opacity: 0; transition: opacity .3s, transform .35s var(--ease); }
+/* Image : image entière centrée + fond flou de la même image */
+.card__media {
+  position: relative; flex: 1; min-height: 7.5rem; width: 100%;
+  background: var(--surface-2); overflow: hidden;
+  display: grid; place-items: center;
+}
+
+/* Fond flou (même image, zoomée, floutée) */
+.card__media::before {
+  content: ""; position: absolute; inset: -25%;
+  background: var(--bg-img, none) center / cover no-repeat;
+  filter: blur(26px) brightness(.55) saturate(1.1);
+  transform: scale(1.15); opacity: 0;
+  transition: opacity .35s; pointer-events: none; z-index: 0;
+}
+.card__media[data-state="ready"]::before { opacity: 1; }
+
+/* Pendant le chargement : shimmer, pas de fond flou */
+.card__media[data-state="loading"]::before {
+  content: ''; inset: 0; background: linear-gradient(90deg, var(--surface-2) 25%, var(--line) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%; animation: shimmer 1.4s ease infinite;
+  filter: none; transform: none; opacity: 1;
+}
+
+/* Image nette : entière, centrée, jamais coupée */
+.card__img {
+  position: relative; z-index: 1;
+  max-width: 100%; max-height: 100%;
+  width: auto; height: auto;
+  object-fit: contain;
+  display: block; opacity: 0;
+  transition: opacity .3s, transform .35s var(--ease);
+}
 .card__media[data-state="ready"] .card__img { opacity: 1; }
-.card__pick:hover:not(:disabled) .card__img { transform: scale(1.03); }
-.card__media[data-state="loading"]::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--surface-2) 25%, var(--line) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: shimmer 1.4s ease infinite; }
-.card__media[data-state="empty"]::after { content: attr(data-initial); font-family: var(--serif); font-size: clamp(4rem, 9vw, 7rem); font-weight: 700; color: rgba(255, 255, 255, .85); }
+.card__pick:hover:not(:disabled) .card__img { transform: scale(1.02); }
+
+.card__media[data-state="empty"]::after {
+  content: attr(data-initial); font-family: var(--serif);
+  font-size: clamp(4rem, 9vw, 7rem); font-weight: 700;
+  color: rgba(255, 255, 255, .85);
+}
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 .card.is-lose .card__media { filter: grayscale(1); opacity: .55; }
 
