@@ -1,6 +1,6 @@
 /* ============================================================
    WikiPop — script.js
-   Structure : CONFIG · Store · Api · View · Game · Theme
+   Sections : CONFIG · Store · Api · View · Game · Theme
    ============================================================ */
 "use strict";
 
@@ -9,15 +9,19 @@ const CONFIG = {
   WIKI_VIEWS : "https://wikimedia.org/api/rest_v1/metrics/pageviews/top/fr.wikipedia/all-access",
   WIKI_API   : "https://fr.wikipedia.org/w/api.php",
   COMMONS_API: "https://commons.wikimedia.org/w/api.php",
+
   BLACKLIST  : /^(Accueil|Spécial:|Wikipédia:|Portail:|Aide:|Utilisateur|Main_Page|Special:|Wikipedia:|Liste|Décès_|Décès |Mort_|Mort )/i,
+
   STORAGE_KEY: "wikipop-state",
-  MAX_AGE_MS : 30 * 24 * 60 * 60 * 1000,   // purge après 30 jours d'inactivité
-  DAYS       : 7,
-  POOL_SIZE  : 300,
-  POOL_MIN   : 10,
-  IMG_WIDTH  : 800,
+  MAX_AGE_MS : 30 * 24 * 60 * 60 * 1000, // purge après 30 j d'inactivité
+
+  DAYS      : 7,
+  POOL_SIZE : 300,
+  POOL_MIN  : 10,
+  IMG_WIDTH : 1000,
 };
 
+/* == HELPERS ================================================== */
 const $   = (id) => document.getElementById(id);
 const fmt = (n)  => Math.round(n).toLocaleString("fr-FR");
 const pad = (n)  => String(n).padStart(2, "0");
@@ -28,86 +32,129 @@ const Store = {
     try {
       const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
       if (!raw) return null;
+
       const data = JSON.parse(raw);
       if (!data.savedAt || Date.now() - data.savedAt > CONFIG.MAX_AGE_MS) {
         localStorage.removeItem(CONFIG.STORAGE_KEY);
         return null;
       }
       return data;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   },
+
   write(patch) {
     try {
       const next = { ...(this.read() || {}), ...patch, savedAt: Date.now() };
       localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(next));
-    } catch { /* stockage indisponible : on continue sans */ }
+    } catch {
+      /* stockage indisponible : on continue sans */
+    }
   },
 };
 
 /* == API : Wikimédia (pageviews, images, fallback Commons) ===== */
 const Api = {
+  /* Récupère le top des pages vues sur 7 jours et additionne les vues. */
   async fetchPool() {
     const requests = Array.from({ length: CONFIG.DAYS }, (_, i) => {
-      const d = new Date(Date.now() - 86_400_000 * (i + 1));
+      const d   = new Date(Date.now() - 86_400_000 * (i + 1));
       const url = `${CONFIG.WIKI_VIEWS}/${d.getUTCFullYear()}/${pad(d.getUTCMonth() + 1)}/${pad(d.getUTCDate())}`;
       return fetch(url).then(r => (r.ok ? r.json() : null)).catch(() => null);
     });
 
     const totals = new Map();
+
     for (const data of await Promise.all(requests)) {
       for (const a of data?.items?.[0]?.articles ?? []) {
         const valid = !CONFIG.BLACKLIST.test(a.article) && a.views > 0 && !a.article.includes(".");
         if (!valid) continue;
+
         const entry = totals.get(a.article);
         if (entry) entry.views += a.views;
         else totals.set(a.article, { article: a.article, views: a.views });
       }
     }
-    return [...totals.values()].sort(() => Math.random() - 0.5).slice(0, CONFIG.POOL_SIZE);
+
+    return [...totals.values()]
+      .sort(() => Math.random() - 0.5)
+      .slice(0, CONFIG.POOL_SIZE);
   },
 
   async fetchWikiImages(titles) {
     const params = new URLSearchParams({
-      action: "query", prop: "pageimages|info", piprop: "thumbnail|original",
-      pithumbsize: CONFIG.IMG_WIDTH, inprop: "url", titles: titles.join("|"),
-      format: "json", origin: "*",
+      action      : "query",
+      prop        : "pageimages|info",
+      piprop      : "thumbnail|original",
+      pithumbsize : CONFIG.IMG_WIDTH,
+      inprop      : "url",
+      titles      : titles.join("|"),
+      format      : "json",
+      origin      : "*",
     });
+
     const res = await fetch(`${CONFIG.WIKI_API}?${params}`);
     if (!res.ok) throw new Error(`wiki API ${res.status}`);
-    const data = await res.json();
 
-    const map = {};
-    for (const p of Object.values(data.query?.pages ?? {})) map[p.title] = p.thumbnail?.source ?? null;
-    for (const n of data.query?.normalized ?? []) if (map[n.to] !== undefined) map[n.from] = map[n.to];
+    const data = await res.json();
+    const map  = {};
+
+    for (const p of Object.values(data.query?.pages ?? {})) {
+      map[p.title] = p.thumbnail?.source ?? null;
+    }
+    for (const n of data.query?.normalized ?? []) {
+      if (map[n.to] !== undefined) map[n.from] = map[n.to];
+    }
     return map;
   },
 
   async fetchCommonsImage(query) {
     try {
       const search = new URLSearchParams({
-        action: "query", list: "search", srsearch: `${query} filetype:bitmap`,
-        srnamespace: "6", srlimit: "5", format: "json", origin: "*",
+        action     : "query",
+        list       : "search",
+        srsearch   : `${query} filetype:bitmap`,
+        srnamespace: "6",
+        srlimit    : "5",
+        format     : "json",
+        origin     : "*",
       });
+
       const hits = (await (await fetch(`${CONFIG.COMMONS_API}?${search}`)).json()).query?.search ?? [];
 
       for (const hit of hits) {
         if (/\.(pdf|djvu|svg|ogg|ogv)$/i.test(hit.title)) continue;
+
         const info = new URLSearchParams({
-          action: "query", prop: "imageinfo", iiprop: "url|size",
-          iiurlwidth: CONFIG.IMG_WIDTH, titles: hit.title, format: "json", origin: "*",
+          action     : "query",
+          prop       : "imageinfo",
+          iiprop     : "url|size",
+          iiurlwidth : CONFIG.IMG_WIDTH,
+          titles     : hit.title,
+          format     : "json",
+          origin     : "*",
         });
+
         const page = Object.values((await (await fetch(`${CONFIG.COMMONS_API}?${info}`)).json()).query?.pages ?? {})[0];
-        const ii = page?.imageinfo?.[0];
+        const ii   = page?.imageinfo?.[0];
+
         if (ii?.thumburl && ii.width >= 200 && ii.height >= 200) return ii.thumburl;
       }
-    } catch { /* pas d'image : on affichera l'initiale */ }
+    } catch {
+      /* pas d'image : on affichera l'initiale */
+    }
     return null;
   },
 
   async resolveImage(map, title) {
     const lower = title.toLowerCase();
-    const hit = map[title] ?? map[title.replaceAll(" ", "_")]
-      ?? Object.entries(map).find(([k, v]) => v && k.toLowerCase() === lower)?.[1];
+
+    const hit =
+      map[title] ??
+      map[title.replaceAll(" ", "_")] ??
+      Object.entries(map).find(([k, v]) => v && k.toLowerCase() === lower)?.[1];
+
     return hit ?? this.fetchCommonsImage(title);
   },
 };
@@ -118,11 +165,13 @@ const View = {
 
   init(onPick) {
     const labels = { A: "← A", B: "B →" };
+
     $("duel").innerHTML = [
       this.cardHTML("A", labels.A),
       `<div class="vs" id="vs" aria-hidden="true">VS</div>`,
       this.cardHTML("B", labels.B),
     ].join("");
+
     this.keys.forEach(k => $(`pick-${k}`).addEventListener("click", () => onPick(k)));
   },
 
@@ -160,21 +209,27 @@ const View = {
     return `linear-gradient(135deg, hsl(${h} 45% 38%), hsl(${(h + 50) % 360} 50% 22%))`;
   },
 
-  setBusy(busy) { $("duel").setAttribute("aria-busy", busy); },
+  setBusy(busy) {
+    $("duel").setAttribute("aria-busy", busy);
+  },
 
   /* Carte en cours de chargement */
   setLoading(k) {
     $(`card-${k}`).className = "card";
     $(`pick-${k}`).disabled = true;
+
     const title = $(`title-${k}`);
     title.textContent = "";
     title.classList.add("is-skeleton");
+
     const media = $(`media-${k}`);
     media.dataset.state = "loading";
     media.style.background = "";
-    media.style.removeProperty("--bg-img");      // ← fond flou retiré au chargement
+    media.style.removeProperty("--bg-img");
+
     $(`img-${k}`).removeAttribute("src");
     $(`bar-${k}`).style.width = "0";
+
     const link = $(`link-${k}`);
     link.setAttribute("aria-disabled", "true");
     link.removeAttribute("href");
@@ -187,21 +242,28 @@ const View = {
     t.classList.remove("is-skeleton");
 
     const media = $(`media-${k}`);
-    media.style.removeProperty("--bg-img");      // ← reset à chaque carte
+    media.style.removeProperty("--bg-img");
 
     const showEmpty = () => {
-      media.dataset.state = "empty";
+      media.dataset.state   = "empty";
       media.dataset.initial = title.charAt(0).toUpperCase();
       media.style.background = this.gradient(title);
     };
 
     if (img) {
-      const el = $(`img-${k}`), probe = new Image();
+      const el    = $(`img-${k}`);
+      const probe = new Image();
+
       media.dataset.state = "loading";
-      media.style.setProperty("--bg-img", `url("${img}")`);   // ← fond flou
-      probe.onload  = () => { el.src = img; el.alt = ""; media.dataset.state = "ready"; };
+      media.style.setProperty("--bg-img", `url("${img}")`);
+
+      probe.onload  = () => {
+        el.src = img;
+        el.alt = "";
+        media.dataset.state = "ready";
+      };
       probe.onerror = showEmpty;
-      probe.src = img;
+      probe.src     = img;
     } else {
       showEmpty();
     }
@@ -210,6 +272,7 @@ const View = {
     link.href = `https://fr.wikipedia.org/wiki/${encodeURIComponent(title.replaceAll(" ", "_"))}`;
     link.removeAttribute("aria-disabled");
     link.setAttribute("aria-label", `Voir « ${title} » sur Wikipédia`);
+
     $(`pick-${k}`).setAttribute("aria-label", `Choisir : ${title}`);
     $(`pick-${k}`).disabled = false;
   },
@@ -217,12 +280,17 @@ const View = {
   /* Résultat : contours, vues, barres proportionnelles, écart */
   showResult(duel) {
     const max = Math.max(duel.A.views, duel.B.views);
+
     this.keys.forEach(k => {
       $(`card-${k}`).classList.add("is-done", k === duel.winner ? "is-win" : "is-lose");
       $(`pick-${k}`).disabled = true;
       $(`num-${k}`).textContent = fmt(duel[k].views);
-      requestAnimationFrame(() => { $(`bar-${k}`).style.width = `${(duel[k].views / max) * 100}%`; });
+
+      requestAnimationFrame(() => {
+        $(`bar-${k}`).style.width = `${(duel[k].views / max) * 100}%`;
+      });
     });
+
     const vs = $("vs");
     vs.textContent = `×${this.ratio(duel)}`;
     vs.classList.add("is-ratio");
@@ -235,17 +303,20 @@ const View = {
   },
 
   ratio(duel) {
-    const w = duel[duel.winner].views, l = duel[duel.winner === "A" ? "B" : "A"].views;
+    const w = duel[duel.winner].views;
+    const l = duel[duel.winner === "A" ? "B" : "A"].views;
     return (w / l).toFixed(1).replace(".", ",");
   },
 
   feedback(kind, icon, text) {
     $("feedback").className = `feedback${kind ? ` is-${kind}` : ""}`;
-    $("fb-ic").textContent = icon;
+    $("fb-ic").textContent  = icon;
     $("fb-text").textContent = text;
   },
 
-  setNext(enabled) { $("next").disabled = !enabled; },
+  setNext(enabled) {
+    $("next").disabled = !enabled;
+  },
 
   stats({ streak, best, rounds, correct }) {
     $("s-streak").textContent = streak;
@@ -257,9 +328,9 @@ const View = {
 
 /* == GAME ===================================================== */
 const Game = {
-  stats : { streak: 0, best: 0, rounds: 0, correct: 0 },
-  duel  : null,
-  pool  : [],
+  stats  : { streak: 0, best: 0, rounds: 0, correct: 0 },
+  duel   : null,
+  pool   : [],
   loading: false,
 
   init() {
@@ -285,16 +356,37 @@ const Game = {
   save() {
     const d = this.duel;
     Store.write({
-      stats: { streak: this.stats.streak, best: this.stats.best, round: this.stats.rounds, correct: this.stats.correct },
-      current: d ? { answered: d.answered, chosenKey: d.chosen, winnerKey: d.winner, left: d.A, right: d.B } : null,
+      stats: {
+        streak : this.stats.streak,
+        best   : this.stats.best,
+        round  : this.stats.rounds,
+        correct: this.stats.correct,
+      },
+      current: d
+        ? {
+            answered  : d.answered,
+            chosenKey : d.chosen,
+            winnerKey : d.winner,
+            left      : d.A,
+            right     : d.B,
+          }
+        : null,
     });
   },
 
   restore(saved) {
-    this.duel = { A: saved.left, B: saved.right, winner: saved.winnerKey, chosen: saved.chosenKey, answered: !!saved.answered };
+    this.duel = {
+      A       : saved.left,
+      B       : saved.right,
+      winner  : saved.winnerKey,
+      chosen  : saved.chosenKey,
+      answered: !!saved.answered,
+    };
+
     View.keys.forEach(k => View.setCard(k, this.duel[k]));
     View.setBusy(false);
     View.resetVs();
+
     if (this.duel.answered) {
       View.showResult(this.duel);
       this.announce();
@@ -307,8 +399,10 @@ const Game = {
 
   async loadQuestion() {
     if (this.loading) return;
+
     this.loading = true;
-    this.duel = null;
+    this.duel    = null;
+
     View.setBusy(true);
     View.setNext(false);
     View.resetVs();
@@ -320,14 +414,31 @@ const Game = {
       if (this.pool.length < 2) throw new Error("Pool vide");
 
       const [a, b] = this.takeTwo();
-      const titleA = a.article.replaceAll("_", " "), titleB = b.article.replaceAll("_", " ");
-      const map = await Api.fetchWikiImages([titleA, titleB]);
-      const [imgA, imgB] = await Promise.all([Api.resolveImage(map, titleA), Api.resolveImage(map, titleB)]);
 
-      const items = [{ title: titleA, views: a.views, img: imgA }, { title: titleB, views: b.views, img: imgB }];
+      const titleA = a.article.replaceAll("_", " ");
+      const titleB = b.article.replaceAll("_", " ");
+
+      const map  = await Api.fetchWikiImages([titleA, titleB]);
+      const [imgA, imgB] = await Promise.all([
+        Api.resolveImage(map, titleA),
+        Api.resolveImage(map, titleB),
+      ]);
+
+      const items = [
+        { title: titleA, views: a.views, img: imgA },
+        { title: titleB, views: b.views, img: imgB },
+      ];
+
       if (Math.random() > 0.5) items.reverse();
+
       const [A, B] = items;
-      this.duel = { A, B, winner: A.views >= B.views ? "A" : "B", chosen: null, answered: false };
+
+      this.duel = {
+        A, B,
+        winner  : A.views >= B.views ? "A" : "B",
+        chosen  : null,
+        answered: false,
+      };
 
       View.keys.forEach(k => View.setCard(k, this.duel[k]));
       View.feedback("", "?", "Choisis une page pour voir la réponse.");
@@ -348,6 +459,7 @@ const Game = {
     const i = Math.floor(Math.random() * this.pool.length);
     let j;
     do { j = Math.floor(Math.random() * this.pool.length); } while (j === i);
+
     const picked = [this.pool[i], this.pool[j]];
     [i, j].sort((x, y) => y - x).forEach(n => this.pool.splice(n, 1));
     return picked;
@@ -356,10 +468,12 @@ const Game = {
   pick(k) {
     const d = this.duel;
     if (!d || d.answered || this.loading) return;
+
     d.answered = true;
-    d.chosen = k;
+    d.chosen   = k;
 
     const ok = k === d.winner;
+
     this.stats.rounds++;
     if (ok) {
       this.stats.streak++;
@@ -378,7 +492,10 @@ const Game = {
   },
 
   announce() {
-    const d = this.duel, w = d[d.winner].title, r = View.ratio(d);
+    const d = this.duel;
+    const w = d[d.winner].title;
+    const r = View.ratio(d);
+
     d.chosen === d.winner
       ? View.feedback("ok", "✓", `Bien joué : « ${w} » est ${r} fois plus consultée.`)
       : View.feedback("ko", "✕", `Raté : c'était « ${w} », ${r} fois plus consultée.`);
@@ -386,9 +503,18 @@ const Game = {
 
   onKey(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === "ArrowLeft")  { e.preventDefault(); this.pick("A"); }
-    else if (e.key === "ArrowRight") { e.preventDefault(); this.pick("B"); }
-    else if ((e.key === "Enter" || e.key === " ") && this.duel?.answered && document.activeElement === document.body) {
+
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      this.pick("A");
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      this.pick("B");
+    } else if (
+      (e.key === "Enter" || e.key === " ") &&
+      this.duel?.answered &&
+      document.activeElement === document.body
+    ) {
       e.preventDefault();
       this.loadQuestion();
     }
@@ -401,11 +527,13 @@ const Theme = {
     sun : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>`,
     moon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>`,
   },
+
   btn: null,
 
   init() {
     this.btn = $("theme");
     this.render();
+
     this.btn.addEventListener("click", () => {
       const next = this.current() === "dark" ? "light" : "dark";
       document.documentElement.dataset.theme = next;
@@ -413,7 +541,11 @@ const Theme = {
       this.render();
     });
   },
-  current() { return document.documentElement.dataset.theme === "dark" ? "dark" : "light"; },
+
+  current() {
+    return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  },
+
   render() {
     const dark = this.current() === "dark";
     this.btn.innerHTML = dark ? this.ICONS.sun : this.ICONS.moon;
