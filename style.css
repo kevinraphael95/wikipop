@@ -6,7 +6,7 @@
    dépasser de l'écran.
    ============================================================ */
 
-/* ── Tokens (couleurs, polices, arrondis) ───────────────── */
+/* == Tokens (couleurs, polices, arrondis) ================= */
 :root {
   --bg: #f4f5f7;  --surface: #ffffff;  --surface-2: #eceef2;
   --ink: #131a26; --ink-2: #4b5567;    --line: #dde1e8;
@@ -28,7 +28,7 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .3);
 }
 
-/* ── Base ───────────────────────────────────────────────── */
+/* == Base ================================================= */
 /* Taille de base : 16px sur petit écran, puis elle grandit avec l'écran.
    min(largeur, hauteur) : on suit le côté le plus limitant, pour que le
    jeu tienne aussi sur un écran large mais peu haut (ultrawide, 16:9 bas). */
@@ -45,7 +45,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 /* Le jeu occupe exactement la hauteur de l'écran (sans défiler) */
 .app { max-width: 67.5rem; height: 100vh; height: 100dvh; min-height: 32rem; margin: 0 auto; padding: 1.125rem 1.5rem .875rem; display: flex; flex-direction: column; gap: .875rem; }
 
-/* ── En-tête ────────────────────────────────────────────── */
+/* == En-tête ============================================== */
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .top__right { display: flex; flex-wrap: wrap; gap: .625rem; align-items: center; }
 .brand { display: flex; align-items: center; gap: .625rem; font-family: var(--serif); font-weight: 700; font-size: 1.5rem; letter-spacing: -.02em; }
@@ -62,11 +62,11 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .icon-btn:hover { background: var(--surface-2); color: var(--ink); }
 .icon-btn svg { width: 1.125rem; height: 1.125rem; }
 
-/* ── Question ───────────────────────────────────────────── */
+/* == Question ============================================= */
 .ask h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2.2rem); letter-spacing: -.015em; line-height: 1.2; }
 .ask h1 em { font-style: normal; color: var(--accent); }
 
-/* ── Duel : deux cartes côte à côte avec « VS » au milieu ─ */
+/* == Duel : deux cartes côte à côte avec « VS » au milieu = */
 .duel { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 3.5rem 1fr; align-items: stretch; }
 .duel .vs { align-self: center; }
 .vs { justify-self: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-size: .8rem; font-weight: 600; z-index: 2; transition: transform .3s var(--ease), background .2s; }
@@ -152,7 +152,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .card__link:hover { background: var(--accent-soft); }
 .card__link[aria-disabled="true"] { visibility: hidden; }
 
-/* ── Barre d'action ─────────────────────────────────────── */
+/* == Barre d'action ======================================= */
 .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; padding: .75rem 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); min-height: 4.25rem; }
 .feedback { display: flex; align-items: center; gap: .625rem; font-size: 1.02rem; flex: 1 1 12rem; min-width: 0; }
 .feedback__ic { width: 1.75rem; height: 1.75rem; border-radius: 50%; display: grid; place-items: center; flex: none; font-weight: 700; background: var(--surface-2); color: var(--ink-2); }
@@ -168,7 +168,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .foot { font-size: .82rem; color: var(--ink-2); text-align: center; }
 .foot a { color: inherit; }
 
-/* ── Écrans larges mais peu hauts (portable, paysage) ────── */
+/* == Écrans larges mais peu hauts (portable, paysage) ====== */
 /* On resserre les espaces pour que tout tienne sans défiler */
 @media (min-width: 681px) and (max-height: 700px) {
   .app { padding-top: .75rem; padding-bottom: .5rem; gap: .625rem; }
@@ -182,7 +182,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   .foot { display: none; }
 }
 
-/* ── Mobile : cartes en lignes, tout tient sans défiler ──── */
+/* == Mobile : cartes en lignes, tout tient sans défiler ==== */
 @media (max-width: 680px) {
   .app { height: auto; min-height: 100vh; min-height: 100dvh; padding: .875rem .875rem calc(.75rem + env(safe-area-inset-bottom, 0px)); gap: .875rem; }
   .top__right { display: contents; }
@@ -205,7 +205,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   .btn kbd, .foot { display: none; }
 }
 
-/* ── Très petits écrans ─────────────────────────────────── */
+/* == Très petits écrans =================================== */
 @media (max-width: 380px) {
   .brand { font-size: 1.25rem; }
   .card__media { width: 34%; min-height: 7rem; }
@@ -213,7 +213,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   .btn { padding: 0 1rem; }
 }
 
-/* ── Mobile en paysage (très peu haut) ──────────────────── */
+/* == Mobile en paysage (très peu haut) ==================== */
 @media (max-width: 900px) and (max-height: 500px) {
   .ask h1 { font-size: 1.1rem; }
   .app { gap: .5rem; padding-top: .5rem; }
