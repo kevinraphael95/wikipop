@@ -12,7 +12,7 @@ const CONFIG = {
 
   BLACKLIST  : /^(Accueil|Spécial:|Wikipédia:|Portail:|Aide:|Utilisateur|Main_Page|Special:|Wikipedia:|Liste|Décès_|Décès |Mort_|Mort )/i,
 
-  STORAGE_KEY: "wikipop-state",
+  STORAGE_KEY: "wikipop",
   MAX_AGE_MS : 30 * 24 * 60 * 60 * 1000, // purge après 30 j d'inactivité
 
   DAYS      : 7,
