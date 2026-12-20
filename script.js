@@ -20,6 +20,8 @@ const CONFIG = {
   POOL_SIZE : 300,
   POOL_MIN  : 10,
   IMG_WIDTH : 1000,
+  BATCH     : 50,  // max de titres par requête MediaWiki
+  TRIES     : 5,   // paires essayées avant d'abandonner (si une page est écartée)
 };
 
 /* == HELPERS ================================================== */
@@ -78,23 +80,80 @@ const Api = {
       }
     }
 
-    return [...totals.values()]
+    const pool = [...totals.values()]
       .sort(() => Math.random() - 0.5)
       .slice(0, CONFIG.POOL_SIZE);
+
+    return this.removeDisambiguation(pool);
   },
 
+  /* Retire les pages d'homonymie (« XXX », « Mercure »…) du pool.
+     MediaWiki marque ces pages avec la propriété « disambiguation » :
+     on interroge 50 titres par requête, en parallèle.
+     En cas d'erreur réseau, on garde les titres tels quels (jamais bloquant). */
+  async removeDisambiguation(pool) {
+    const titleOf = (a) => a.article.replaceAll("_", " ");
+    const titles  = pool.map(titleOf);
+    const bad     = new Set();
+
+    const chunks = [];
+    for (let i = 0; i < titles.length; i += CONFIG.BATCH) chunks.push(titles.slice(i, i + CONFIG.BATCH));
+
+    await Promise.all(chunks.map(async (chunk) => {
+      const params = new URLSearchParams({
+        action   : "query",
+        prop     : "pageprops",
+        ppprop   : "disambiguation",
+        titles   : chunk.join("|"),
+        redirects: "1",
+        format   : "json",
+        origin   : "*",
+      });
+
+      try {
+        const res = await fetch(`${CONFIG.WIKI_API}?${params}`);
+        if (!res.ok) return;
+
+        const q     = (await res.json()).query ?? {};
+        const alias = {};
+        for (const n of q.normalized ?? []) alias[n.from] = n.to;
+        for (const r of q.redirects  ?? []) alias[r.from] = r.to;
+
+        const disamb = new Set(
+          Object.values(q.pages ?? {})
+            .filter(p => p.pageprops && "disambiguation" in p.pageprops)
+            .map(p => p.title)
+        );
+
+        for (const t of chunk) {
+          let x = t;
+          for (let i = 0; i < 3 && alias[x]; i++) x = alias[x]; // suit les redirections
+          if (disamb.has(x)) bad.add(t);
+        }
+      } catch {
+        /* ignoré */
+      }
+    }));
+
+    return pool.filter(a => !bad.has(titleOf(a)));
+  },
+
+  /* Résumé d'une page : { text, disambig } (disambig = page d'homonymie) */
   async fetchSummary(title) {
     const slug = encodeURIComponent(title.replaceAll(" ", "_"));
     try {
       const res = await fetch(`${CONFIG.WIKI_REST}/${slug}`, {
         headers: { Accept: "application/json" },
       });
-      if (!res.ok) return "";
+      if (!res.ok) return { text: "", disambig: false };
 
       const data = await res.json();
-      return data.description || data.extract || "";
+      return {
+        text    : data.description || data.extract || "",
+        disambig: data.type === "disambiguation",
+      };
     } catch {
-      return "";
+      return { text: "", disambig: false };
     }
   },
 
@@ -437,29 +496,39 @@ const Game = {
     View.keys.forEach(k => View.setLoading(k));
 
     try {
-      if (this.pool.length < CONFIG.POOL_MIN) this.pool = await Api.fetchPool();
-      if (this.pool.length < 2) throw new Error("Pool vide");
+      let items = null;
 
-      const [a, b] = this.takeTwo();
+      // Si une des deux pages est une page d'homonymie (filet de sécurité,
+      // le pool est déjà filtré), on la jette et on retire une autre paire.
+      for (let tries = 0; tries < CONFIG.TRIES && !items; tries++) {
+        if (this.pool.length < CONFIG.POOL_MIN) this.pool = await Api.fetchPool();
+        if (this.pool.length < 2) throw new Error("Pool vide");
 
-      const titleA = a.article.replaceAll("_", " ");
-      const titleB = b.article.replaceAll("_", " ");
+        const [a, b] = this.takeTwo();
 
-      const [map, descA, descB] = await Promise.all([
-        Api.fetchWikiImages([titleA, titleB]),
-        Api.fetchSummary(titleA),
-        Api.fetchSummary(titleB),
-      ]);
+        const titleA = a.article.replaceAll("_", " ");
+        const titleB = b.article.replaceAll("_", " ");
 
-      const [imgA, imgB] = await Promise.all([
-        Api.resolveImage(map, titleA),
-        Api.resolveImage(map, titleB),
-      ]);
+        const [map, sumA, sumB] = await Promise.all([
+          Api.fetchWikiImages([titleA, titleB]),
+          Api.fetchSummary(titleA),
+          Api.fetchSummary(titleB),
+        ]);
 
-      const items = [
-        { title: titleA, desc: descA, views: a.views, img: imgA },
-        { title: titleB, desc: descB, views: b.views, img: imgB },
-      ];
+        if (sumA.disambig || sumB.disambig) continue;
+
+        const [imgA, imgB] = await Promise.all([
+          Api.resolveImage(map, titleA),
+          Api.resolveImage(map, titleB),
+        ]);
+
+        items = [
+          { title: titleA, desc: sumA.text, views: a.views, img: imgA },
+          { title: titleB, desc: sumB.text, views: b.views, img: imgB },
+        ];
+      }
+
+      if (!items) throw new Error("Aucune paire valide");
 
       if (Math.random() > 0.5) items.reverse();
 
