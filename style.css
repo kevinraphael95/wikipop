@@ -188,15 +188,17 @@ body {
 .card.is-win .card__badge { opacity: 1; transform: translateY(0); }
 
 .card__body {
-  padding: clamp(10px, 1.4vh, 14px) 16px 10px;
-  display: flex; flex-direction: column; gap: 6px;
+  padding: 12px 18px 10px;
+  display: flex; flex-direction: column; gap: 4px;
   flex: 0 0 auto; text-align: left;
 }
+#card-A .card__body { padding-right: 34px; }
+#card-B .card__body { padding-left: 34px; }
+
 .card__title {
   font-family: var(--serif);
   font-size: clamp(24px, 3vw, 36px);
   font-weight: 700; line-height: 1.15;
-  min-height: 2.3em;
   color: var(--text);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
@@ -204,18 +206,17 @@ body {
   color: transparent;
   background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 50%, var(--surface-2) 75%);
   background-size: 200% 100%; animation: shimmer 1.2s infinite;
-  border-radius: 8px; width: 60%; min-height: 2.3em;
+  border-radius: 8px; width: 60%; height: 1.2em;
 }
 .card__desc {
   font-size: clamp(15px, 1.5vw, 19px);
-  line-height: 1.35;
+  line-height: 1.3;
   color: var(--text);
   opacity: 1;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  min-height: 2.7em;
 }
 .card__desc.is-skeleton {
   color: transparent;
@@ -224,11 +225,12 @@ body {
   animation: shimmer 1.2s infinite;
   border-radius: 6px;
   width: 85%;
+  height: 1.3em;
 }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
-/* Zone résultat : hauteur verrouillée, zéro saut au clic */
-.result { position: relative; height: 58px; margin-top: 2px; }
+/* Zone résultat : compacte, sans trou sous le texte */
+.result { position: relative; height: 44px; margin-top: 2px; }
 .result__hidden,
 .result__shown { position: absolute; inset: 0; transition: opacity 0.22s ease; }
 .result__hidden { display: flex; align-items: center; color: var(--text); opacity: 1; font-size: 14px; }
@@ -237,7 +239,7 @@ body {
 .card.is-done .result__shown { opacity: 1; visibility: visible; pointer-events: auto; }
 .result__row { display: flex; align-items: baseline; justify-content: space-between; font-size: 13px; color: var(--text); opacity: 1; }
 .result__num { font-size: 17px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
-.bar { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 6px; border: 1px solid var(--border); }
+.bar { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 5px; border: 1px solid var(--border); }
 .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-strong)); border-radius: inherit; transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
 .card.is-win .bar i { background: linear-gradient(90deg, var(--ok), #10b981); }
 .card.is-lose .bar i { background: linear-gradient(90deg, #94a3b8, #64748b); }
@@ -312,6 +314,7 @@ body {
   body { padding: 12px; }
   .app { height: auto; min-height: 100dvh; gap: 12px; }
   .duel { grid-template-columns: 1fr; flex: none; }
+  #card-A .card__body, #card-B .card__body { padding-left: 18px; padding-right: 18px; }
   .vs { width: 44px; height: 44px; font-size: 13px; }
   .actions { flex-direction: column; align-items: stretch; }
   .btn { justify-content: center; }
