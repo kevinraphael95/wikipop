@@ -8,6 +8,7 @@
 const CONFIG = {
   WIKI_VIEWS : "https://wikimedia.org/api/rest_v1/metrics/pageviews/top/fr.wikipedia/all-access",
   WIKI_API   : "https://fr.wikipedia.org/w/api.php",
+  WIKI_REST  : "https://fr.wikipedia.org/api/rest_v1/page/summary",
   COMMONS_API: "https://commons.wikimedia.org/w/api.php",
 
   BLACKLIST  : /^(Accueil|Spécial:|Wikipédia:|Portail:|Aide:|Utilisateur|Main_Page|Special:|Wikipedia:|Liste|Décès_|Décès |Mort_|Mort )/i,
@@ -54,7 +55,7 @@ const Store = {
   },
 };
 
-/* == API : Wikimédia (pageviews, images, fallback Commons) ===== */
+/* == API : Wikimédia (pageviews, images, résumé, fallback Commons) == */
 const Api = {
   /* Récupère le top des pages vues sur 7 jours et additionne les vues. */
   async fetchPool() {
@@ -80,6 +81,21 @@ const Api = {
     return [...totals.values()]
       .sort(() => Math.random() - 0.5)
       .slice(0, CONFIG.POOL_SIZE);
+  },
+
+  async fetchSummary(title) {
+    const slug = encodeURIComponent(title.replaceAll(" ", "_"));
+    try {
+      const res = await fetch(`${CONFIG.WIKI_REST}/${slug}`, {
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) return "";
+
+      const data = await res.json();
+      return data.description || data.extract || "";
+    } catch {
+      return "";
+    }
   },
 
   async fetchWikiImages(titles) {
@@ -186,6 +202,7 @@ const View = {
         </div>
         <div class="card__body">
           <h2 class="card__title is-skeleton" id="title-${k}"></h2>
+          <p class="card__desc is-skeleton" id="desc-${k}"></p>
           <div class="result">
             <span class="result__hidden">Nombre de vues masqué</span>
             <div class="result__shown">
@@ -222,6 +239,11 @@ const View = {
     title.textContent = "";
     title.classList.add("is-skeleton");
 
+    const desc = $(`desc-${k}`);
+    desc.textContent = "";
+    desc.hidden = false;
+    desc.classList.add("is-skeleton");
+
     const media = $(`media-${k}`);
     media.dataset.state = "loading";
     media.style.background = "";
@@ -235,11 +257,16 @@ const View = {
     link.removeAttribute("href");
   },
 
-  /* Carte prête : titre, image (ou initiale), lien */
-  setCard(k, { title, img }) {
+  /* Carte prête : titre, description, image (ou initiale), lien */
+  setCard(k, { title, desc, img }) {
     const t = $(`title-${k}`);
     t.textContent = title;
     t.classList.remove("is-skeleton");
+
+    const d = $(`desc-${k}`);
+    d.textContent = desc || "";
+    d.classList.remove("is-skeleton");
+    d.hidden = !desc;
 
     const media = $(`media-${k}`);
     media.style.removeProperty("--bg-img");
@@ -418,15 +445,20 @@ const Game = {
       const titleA = a.article.replaceAll("_", " ");
       const titleB = b.article.replaceAll("_", " ");
 
-      const map  = await Api.fetchWikiImages([titleA, titleB]);
+      const [map, descA, descB] = await Promise.all([
+        Api.fetchWikiImages([titleA, titleB]),
+        Api.fetchSummary(titleA),
+        Api.fetchSummary(titleB),
+      ]);
+
       const [imgA, imgB] = await Promise.all([
         Api.resolveImage(map, titleA),
         Api.resolveImage(map, titleB),
       ]);
 
       const items = [
-        { title: titleA, views: a.views, img: imgA },
-        { title: titleB, views: b.views, img: imgB },
+        { title: titleA, desc: descA, views: a.views, img: imgA },
+        { title: titleB, desc: descB, views: b.views, img: imgB },
       ];
 
       if (Math.random() > 0.5) items.reverse();
@@ -446,7 +478,7 @@ const Game = {
     } catch (err) {
       console.error(err);
       View.feedback("ko", "!", "Erreur de chargement. Vérifie ta connexion puis réessaie.");
-      View.keys.forEach(k => View.setCard(k, { title: "—", img: null }));
+      View.keys.forEach(k => View.setCard(k, { title: "—", desc: "", img: null }));
       View.keys.forEach(k => { $(`pick-${k}`).disabled = true; });
       View.setNext(true);
     } finally {
