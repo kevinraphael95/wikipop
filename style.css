@@ -323,3 +323,12 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Grands écrans : limiter la hauteur et centrer */
+@media (min-width: 761px) {
+  .app {
+    max-width: 1500px;
+    max-height: 1000px;
+    margin-block: auto;
+  }
+}
